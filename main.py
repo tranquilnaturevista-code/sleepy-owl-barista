@@ -33,10 +33,15 @@ def png_dimensions(data):
         raise ValueError(f"image is {len(data)} bytes, over the 1 MiB gate")
     if data[:8] != PNG_SIGNATURE:
         raise ValueError("entry.png is not a PNG file")
-    # First chunk must be IHDR; width and height are its first 8 bytes.
-    if data[12:16] != b"IHDR":
-        raise ValueError("first PNG chunk is not IHDR")
+    if len(data) < 33:
+        raise ValueError("entry.png is too short to hold an IHDR chunk")
+    # First chunk must be a 13-byte IHDR; width/height are its first 8 bytes.
+    ihdr_length = struct.unpack(">I", data[8:12])[0]
+    if ihdr_length != 13 or data[12:16] != b"IHDR":
+        raise ValueError("first PNG chunk is not a 13-byte IHDR")
     width, height = struct.unpack(">II", data[16:24])
+    if width == 0 or height == 0:
+        raise ValueError(f"image is {width}x{height}, an empty dimension")
     if width > MAX_SIDE or height > MAX_SIDE:
         raise ValueError(f"image is {width}x{height}, over the 1024 gate")
     if b"IEND" not in data[-16:]:
